@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Private Cloud LLM Serving 構成比較</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', 'Noto Sans JP', sans-serif;
+    background: #0d1117;
+    color: #e6edf3;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+  }
+
+  .slide {
+    width: 1400px;
+    background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+    border: 1px solid #30363d;
+    border-radius: 16px;
+    padding: 28px 32px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+  }
+
+  .slide-header {
+    text-align: center;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #21262d;
+    padding-bottom: 16px;
+  }
+
+  .slide-header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #58a6ff;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+
+  .slide-header p {
+    font-size: 12px;
+    color: #8b949e;
+  }
+
+  .req-bar {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+
+  .req-tag {
+    background: #1f2937;
+    border: 1px solid #374151;
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 11px;
+    color: #9ca3af;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .req-tag .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #3b82f6;
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .col {
+    background: #161b22;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #21262d;
+  }
+
+  .col-header {
+    padding: 14px 16px;
+    font-weight: 700;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+  }
+
+  .col-1 .col-header { background: linear-gradient(135deg, #1a3a4a, #0d2535); border-bottom: 2px solid #38bdf8; color: #38bdf8; }
+  .col-2 .col-header { background: linear-gradient(135deg, #1a2f1a, #0d200d); border-bottom: 2px solid #76b900; color: #76b900; }
+  .col-3 .col-header { background: linear-gradient(135deg, #2a1a3a, #1a0d2a); border-bottom: 2px solid #a855f7; color: #c084fc; }
+
+  .col-header .badge {
+    margin-left: auto;
+    font-size: 9px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  .col-1 .badge { background: rgba(56,189,248,0.15); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3); }
+  .col-2 .badge { background: rgba(118,185,0,0.15); color: #76b900; border: 1px solid rgba(118,185,0,0.3); }
+  .col-3 .badge { background: rgba(168,85,247,0.15); color: #c084fc; border: 1px solid rgba(168,85,247,0.3); }
+
+  .col-body { padding: 14px 14px; }
+
+  /* Layer sections */
+  .layer {
+    margin-bottom: 10px;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .layer-title {
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 4px 10px;
+    color: #6b7280;
+    background: #0d1117;
+    border-bottom: 1px solid #21262d;
+  }
+
+  .layer-content {
+    background: #0d1117;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .stack-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  /* Color themes for chips */
+  .chip-red    { background: rgba(239,68,68,0.12);   color: #fca5a5; border: 1px solid rgba(239,68,68,0.25); }
+  .chip-green  { background: rgba(34,197,94,0.12);   color: #86efac; border: 1px solid rgba(34,197,94,0.25); }
+  .chip-blue   { background: rgba(59,130,246,0.12);  color: #93c5fd; border: 1px solid rgba(59,130,246,0.25); }
+  .chip-sky    { background: rgba(56,189,248,0.12);  color: #7dd3fc; border: 1px solid rgba(56,189,248,0.25); }
+  .chip-nvidia { background: rgba(118,185,0,0.12);   color: #a3d460; border: 1px solid rgba(118,185,0,0.3); }
+  .chip-purple { background: rgba(168,85,247,0.12);  color: #d8b4fe; border: 1px solid rgba(168,85,247,0.25); }
+  .chip-orange { background: rgba(249,115,22,0.12);  color: #fdba74; border: 1px solid rgba(249,115,22,0.25); }
+  .chip-yellow { background: rgba(234,179,8,0.12);   color: #fde047; border: 1px solid rgba(234,179,8,0.25); }
+  .chip-gray   { background: rgba(107,114,128,0.15); color: #d1d5db; border: 1px solid rgba(107,114,128,0.25); }
+  .chip-teal   { background: rgba(20,184,166,0.12);  color: #5eead4; border: 1px solid rgba(20,184,166,0.25); }
+  .chip-rose   { background: rgba(244,63,94,0.12);   color: #fda4af; border: 1px solid rgba(244,63,94,0.25); }
+  .chip-vmware { background: rgba(100,72,188,0.15);  color: #c4b5fd; border: 1px solid rgba(100,72,188,0.3); }
+
+  .icon { font-size: 11px; }
+
+  /* Architecture diagram strip */
+  .arch-strip {
+    margin-top: 8px;
+    padding: 10px;
+    background: #0a0f16;
+    border-radius: 8px;
+    border: 1px solid #1e2632;
+  }
+
+  .arch-title {
+    font-size: 9px;
+    color: #4b5563;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+
+  .arch-flow {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .arch-box {
+    font-size: 9.5px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    text-align: center;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .arch-arrow {
+    color: #374151;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  /* col-specific arch box colors */
+  .col-1 .arch-box { background: rgba(56,189,248,0.1); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.2); }
+  .col-2 .arch-box { background: rgba(118,185,0,0.1);  color: #a3d460; border: 1px solid rgba(118,185,0,0.2); }
+  .col-3 .arch-box { background: rgba(168,85,247,0.1); color: #d8b4fe; border: 1px solid rgba(168,85,247,0.2); }
+
+  /* Notes */
+  .note-row {
+    display: flex;
+    gap: 5px;
+    align-items: flex-start;
+    font-size: 10px;
+    color: #6b7280;
+    padding: 2px 0;
+  }
+
+  .note-row .bullet {
+    flex-shrink: 0;
+    margin-top: 1px;
+    font-size: 9px;
+  }
+
+  /* Trade-off section at bottom */
+  .tradeoff-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  .tradeoff-cell {
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .col-1-bg { background: rgba(56,189,248,0.05); border: 1px solid rgba(56,189,248,0.15); }
+  .col-2-bg { background: rgba(118,185,0,0.05);  border: 1px solid rgba(118,185,0,0.15); }
+  .col-3-bg { background: rgba(168,85,247,0.05); border: 1px solid rgba(168,85,247,0.15); }
+
+  .tradeoff-label {
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 4px;
+  }
+
+  .col-1-text { color: #38bdf8; }
+  .col-2-text { color: #76b900; }
+  .col-3-text { color: #c084fc; }
+
+  .pro { color: #4ade80; font-size: 10px; }
+  .con { color: #f87171; font-size: 10px; }
+  .neutral { color: #fbbf24; font-size: 10px; }
+
+  .metric-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .metric-cell {
+    text-align: center;
+    padding: 6px;
+    background: #0d1117;
+    border-radius: 6px;
+    border: 1px solid #21262d;
+  }
+
+  .metric-label { font-size: 9px; color: #6b7280; margin-bottom: 3px; }
+  .metric-bars { display: flex; justify-content: center; gap: 2px; }
+  .bar { width: 6px; height: 12px; border-radius: 2px; }
+  .bar-filled { background: #3b82f6; }
+  .bar-nvidia { background: #76b900; }
+  .bar-vmware { background: #a855f7; }
+  .bar-empty  { background: #21262d; }
+
+  .section-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, #21262d, transparent);
+    margin: 14px 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="slide">
+
+  <!-- Header -->
+  <div class="slide-header">
+    <h1>Private Cloud LLM サービング構成比較</h1>
+    <p>OpenShift + OSS　 / 　OpenShift + NVIDIA AI Enterprise　 / 　VMware Private AI Foundation with NVIDIA</p>
+  </div>
+
+  <!-- Requirements bar -->
+  <div class="req-bar">
+    <div class="req-tag"><span class="dot"></span> マルチモデル対応（OSS・自社開発）</div>
+    <div class="req-tag"><span class="dot" style="background:#10b981"></span> LLMセキュリティ確保</div>
+    <div class="req-tag"><span class="dot" style="background:#f59e0b"></span> API Gateway + ガードレール</div>
+    <div class="req-tag"><span class="dot" style="background:#ec4899"></span> OpenAI API 互換</div>
+    <div class="req-tag"><span class="dot" style="background:#8b5cf6"></span> 負荷対応オートスケーリング</div>
+  </div>
+
+  <!-- Three columns -->
+  <div class="columns">
+
+    <!-- ===== Column 1: OpenShift + OSS ===== -->
+    <div class="col col-1">
+      <div class="col-header">
+        <span>①</span> OpenShift + OSS
+        <span class="badge">フル OSS</span>
+      </div>
+      <div class="col-body">
+
+        <!-- Platform -->
+        <div class="layer">
+          <div class="layer-title">🏗 コンテナプラットフォーム</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-red">Red Hat OpenShift 4.x</span>
+              <span class="chip chip-gray">RHCOS / CoreOS</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-sky">GPU Operator (community)</span>
+              <span class="chip chip-gray">CUDA Toolkit</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Model Runtime -->
+        <div class="layer">
+          <div class="layer-title">⚙️ モデルランタイム / サービング</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-blue">vLLM</span>
+              <span class="chip chip-teal">TGI (Text Generation Inference)</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-orange">Triton Inference Server (OSS)</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>PagedAttention・連続バッチで GPU 効率最大化</div>
+            <div class="note-row"><span class="bullet">▸</span>HuggingFace / GGUF / safetensors 対応</div>
+          </div>
+        </div>
+
+        <!-- API Layer -->
+        <div class="layer">
+          <div class="layer-title">🔌 API / Gateway / ガードレール</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-green">Kong Gateway</span>
+              <span class="chip chip-blue">Envoy / Istio</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-orange">LiteLLM Proxy</span>
+              <span class="chip chip-sky">OpenAI 互換エンドポイント</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-purple">NeMo Guardrails (OSS)</span>
+              <span class="chip chip-rose">Llama Guard</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>Rate limiting・認証 (JWT/mTLS) は Istio で実装</div>
+            <div class="note-row"><span class="bullet">▸</span>プロンプトインジェクション検知・PII フィルタ</div>
+          </div>
+        </div>
+
+        <!-- Security -->
+        <div class="layer">
+          <div class="layer-title">🔐 セキュリティ</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-red">OPA / Gatekeeper</span>
+              <span class="chip chip-orange">HashiCorp Vault</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-gray">cert-manager</span>
+              <span class="chip chip-blue">NetworkPolicy</span>
+              <span class="chip chip-teal">Falco</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>モデルウェイト暗号化・シークレット管理</div>
+          </div>
+        </div>
+
+        <!-- Autoscaling -->
+        <div class="layer">
+          <div class="layer-title">📈 オートスケーリング</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-blue">KEDA (GPU メトリクス)</span>
+              <span class="chip chip-green">HPA / VPA</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-orange">Prometheus + DCGM Exporter</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>GPU 使用率・キュー長・レイテンシをトリガに自動スケール</div>
+          </div>
+        </div>
+
+        <!-- Model Management -->
+        <div class="layer">
+          <div class="layer-title">📦 モデル管理 / 可観測性</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-teal">MLflow / Kubeflow</span>
+              <span class="chip chip-gray">MinIO (モデルストア)</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-yellow">Grafana + Prometheus</span>
+              <span class="chip chip-blue">Jaeger (トレーシング)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Arch flow -->
+        <div class="arch-strip">
+          <div class="arch-title">リクエストフロー</div>
+          <div class="arch-flow">
+            <div class="arch-box">クライアント</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">Istio Ingress</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">Kong GW</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">Guardrails</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">vLLM / TGI</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">GPU Pod</div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /col-1 -->
+
+
+    <!-- ===== Column 2: OpenShift + NVIDIA AI Enterprise ===== -->
+    <div class="col col-2">
+      <div class="col-header">
+        <span>②</span> OpenShift + NVIDIA AI Enterprise
+        <span class="badge">Enterprise</span>
+      </div>
+      <div class="col-body">
+
+        <!-- Platform -->
+        <div class="layer">
+          <div class="layer-title">🏗 コンテナプラットフォーム</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-red">Red Hat OpenShift 4.x</span>
+              <span class="chip chip-gray">RHCOS</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NVIDIA GPU Operator (Enterprise)</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-nvidia">CUDA / cuDNN / TensorRT-LLM</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Model Runtime -->
+        <div class="layer">
+          <div class="layer-title">⚙️ モデルランタイム / サービング</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NVIDIA NIM Microservices</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-nvidia">Triton Inference Server (Enterprise)</span>
+              <span class="chip chip-green">TensorRT-LLM Backend</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>NIM = コンテナ化済み推論マイクロサービス（OpenAI API 互換）</div>
+            <div class="note-row"><span class="bullet">▸</span>Llama 3 / Mistral / Falcon / カスタムモデル対応</div>
+            <div class="note-row"><span class="bullet">▸</span>INT4/INT8/FP8量子化・テンソル並列対応</div>
+          </div>
+        </div>
+
+        <!-- API Layer -->
+        <div class="layer">
+          <div class="layer-title">🔌 API / Gateway / ガードレール</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NVIDIA API Gateway (NGC)</span>
+              <span class="chip chip-red">OpenShift Service Mesh</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-green">OpenAI 互換 REST API (NIM)</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NeMo Guardrails (Enterprise)</span>
+              <span class="chip chip-nvidia">NVIDIA Llama Guard 3</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>コンテンツフィルタ・ジェイルブレイク検知・PII マスキング</div>
+            <div class="note-row"><span class="bullet">▸</span>Red Hat SSO / Keycloak 連携認証</div>
+          </div>
+        </div>
+
+        <!-- Security -->
+        <div class="layer">
+          <div class="layer-title">🔐 セキュリティ</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NVIDIA Confidential Computing</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-red">OPA / Gatekeeper</span>
+              <span class="chip chip-orange">Vault Enterprise</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-gray">DCGM セキュリティポリシー</span>
+              <span class="chip chip-teal">mTLS (Service Mesh)</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>GPU TEE (H100 Confidential GPU) でモデル保護</div>
+          </div>
+        </div>
+
+        <!-- Autoscaling -->
+        <div class="layer">
+          <div class="layer-title">📈 オートスケーリング</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NVIDIA GPU メトリクス連携 KEDA</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-green">HPA / Cluster Autoscaler</span>
+              <span class="chip chip-red">RHOAI (KServe)</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>NIM ごとのリクエストキュー・TTFT・GPU 使用率で多段スケール</div>
+          </div>
+        </div>
+
+        <!-- Model Management -->
+        <div class="layer">
+          <div class="layer-title">📦 モデル管理 / 可観測性</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NGC カタログ / プライベートレジストリ</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-red">RHOAI モデルレジストリ</span>
+              <span class="chip chip-gray">S3 互換ストレージ</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-yellow">Grafana + DCGM Exporter</span>
+              <span class="chip chip-blue">OpenTelemetry</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Arch flow -->
+        <div class="arch-strip">
+          <div class="arch-title">リクエストフロー</div>
+          <div class="arch-flow">
+            <div class="arch-box">クライアント</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">OCP Route</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">NVIDIA API GW</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">NeMo Guard</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">NIM Pod</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">H100 GPU</div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /col-2 -->
+
+
+    <!-- ===== Column 3: VMware Private AI Foundation with NVIDIA ===== -->
+    <div class="col col-3">
+      <div class="col-header">
+        <span>③</span> VMware Private AI Foundation with NVIDIA
+        <span class="badge">VCF統合</span>
+      </div>
+      <div class="col-body">
+
+        <!-- Platform -->
+        <div class="layer">
+          <div class="layer-title">🏗 インフラ / プラットフォーム</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-vmware">VMware Cloud Foundation (VCF) 9.x</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-vmware">vSphere 9 + vSAN / NSX-T</span>
+              <span class="chip chip-purple">Tanzu (TKG)</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NVIDIA AI Enterprise on VCF</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>vSphere GPU パーティショニング (MIG / vGPU) で GPU 共有</div>
+          </div>
+        </div>
+
+        <!-- Model Runtime -->
+        <div class="layer">
+          <div class="layer-title">⚙️ モデルランタイム / サービング</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NVIDIA NIM Microservices</span>
+              <span class="chip chip-nvidia">TensorRT-LLM</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-nvidia">Triton Inference Server</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-purple">Tanzu ML ワークロードプロファイル</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>vGPU タイムスライシングで複数 NIM を同一 GPU に集約</div>
+            <div class="note-row"><span class="bullet">▸</span>カスタムモデル / Fine-tuned モデルも NIM 形式でデプロイ可</div>
+          </div>
+        </div>
+
+        <!-- API Layer -->
+        <div class="layer">
+          <div class="layer-title">🔌 API / Gateway / ガードレール</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NVIDIA API Gateway (Private AI)</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-vmware">NSX Advanced LB (AVI) + WAF</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-green">OpenAI 互換 REST API</span>
+              <span class="chip chip-purple">Tanzu Service Mesh</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NeMo Guardrails</span>
+              <span class="chip chip-nvidia">Llama Guard 3</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>NSX WAF でプロンプトインジェクション・DLP 検知</div>
+            <div class="note-row"><span class="bullet">▸</span>レート制限・トークン課金管理を NVIDIA API GW で実装</div>
+          </div>
+        </div>
+
+        <!-- Security -->
+        <div class="layer">
+          <div class="layer-title">🔐 セキュリティ</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-vmware">NSX-T マイクロセグメンテーション</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-nvidia">Confidential Computing (H100)</span>
+              <span class="chip chip-vmware">vTPM</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-vmware">Aria Operations / Carbon Black</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-purple">Tanzu RBAC + OPA</span>
+              <span class="chip chip-orange">Vault</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>vSphere レベルでモデルウェイトの保存・転送を暗号化</div>
+          </div>
+        </div>
+
+        <!-- Autoscaling -->
+        <div class="layer">
+          <div class="layer-title">📈 オートスケーリング</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-vmware">vSphere DRS (GPU 対応)</span>
+              <span class="chip chip-purple">TKG HPA / KEDA</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-vmware">Aria Operations for Apps</span>
+            </div>
+            <div class="note-row"><span class="bullet">▸</span>VM レベル DRS + K8s HPA の 2 層スケーリング</div>
+            <div class="note-row"><span class="bullet">▸</span>vGPU スケジューラで GPU リソースを動的再配分</div>
+          </div>
+        </div>
+
+        <!-- Model Management -->
+        <div class="layer">
+          <div class="layer-title">📦 モデル管理 / 可観測性</div>
+          <div class="layer-content">
+            <div class="stack-row">
+              <span class="chip chip-nvidia">NGC プライベートレジストリ</span>
+              <span class="chip chip-vmware">vSAN オブジェクトストア</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-vmware">Aria Suite (Operations / Logs)</span>
+            </div>
+            <div class="stack-row">
+              <span class="chip chip-yellow">Grafana + DCGM</span>
+              <span class="chip chip-blue">OpenTelemetry</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Arch flow -->
+        <div class="arch-strip">
+          <div class="arch-title">リクエストフロー</div>
+          <div class="arch-flow">
+            <div class="arch-box">クライアント</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">NSX ALB / WAF</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">NVIDIA API GW</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">NeMo Guard</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">NIM (TKG)</div>
+            <span class="arch-arrow">→</span>
+            <div class="arch-box">vGPU VM</div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /col-3 -->
+
+  </div><!-- /columns -->
+
+  <!-- Divider -->
+  <div class="section-divider"></div>
+
+  <!-- Trade-off summary row -->
+  <div style="font-size:10px; color:#6b7280; text-align:center; margin-bottom:8px; text-transform:uppercase; letter-spacing:1px;">比較サマリー</div>
+  <div class="tradeoff-row">
+    <div class="tradeoff-cell col-1-bg">
+      <div class="tradeoff-label col-1-text">① OpenShift + OSS</div>
+      <div class="pro">✔ ライセンスコスト最小・完全カスタマイズ</div>
+      <div class="pro">✔ vLLM/TGI で最新 OSS モデルを即対応</div>
+      <div class="neutral">△ ガードレール・セキュリティは自己実装が必要</div>
+      <div class="con">✘ 運用・統合に高い技術力が必要</div>
+      <div class="con">✘ サポート範囲を自社で確保する必要あり</div>
+    </div>
+    <div class="tradeoff-cell col-2-bg">
+      <div class="tradeoff-label col-2-text">② OpenShift + NVIDIA AI Enterprise</div>
+      <div class="pro">✔ NIM で推論最適化済みコンテナをすぐ利用</div>
+      <div class="pro">✔ Red Hat + NVIDIA 双方の Enterprise サポート</div>
+      <div class="pro">✔ Confidential GPU でモデル保護</div>
+      <div class="neutral">△ NGC カタログ対応モデルに一部制約</div>
+      <div class="con">✘ NVIDIA AI Enterprise ライセンスコスト</div>
+    </div>
+    <div class="tradeoff-cell col-3-bg">
+      <div class="tradeoff-label col-3-text">③ VMware Private AI Foundation</div>
+      <div class="pro">✔ 既存 VMware 資産をそのまま活用可能</div>
+      <div class="pro">✔ vGPU / MIG で GPU を複数 VM で共有・効率化</div>
+      <div class="pro">✔ NSX マイクロセグメント + Aria で統合運用</div>
+      <div class="neutral">△ VCF ライセンス + NVIDIA AI Enterprise が必要</div>
+      <div class="con">✘ Tanzu(K8s) の学習コストが別途発生</div>
+    </div>
+  </div>
+
+  <!-- Metrics comparison -->
+  <div style="margin-top:14px;">
+    <div style="font-size:9px; color:#4b5563; text-transform:uppercase; letter-spacing:1px; text-align:center; margin-bottom:8px;">機能要件充足度（相対評価）</div>
+    <div style="display:grid; grid-template-columns:120px 1fr; gap:0; align-items:center; max-width:900px; margin:0 auto;">
+
+      <div style="font-size:10px;color:#6b7280;padding:4px 0;"></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:9px;color:#6b7280;margin-bottom:4px;">
+        <span style="color:#38bdf8">① OSS</span><span style="color:#76b900">② NVIDIA Ent.</span><span style="color:#c084fc">③ VMware PAF</span>
+      </div>
+
+      <!-- rows -->
+      <div style="font-size:10px;color:#9ca3af;padding:3px 0;">マルチモデル対応</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:3px 0;">
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+        </div>
+      </div>
+
+      <div style="font-size:10px;color:#9ca3af;padding:3px 0;">LLM セキュリティ</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:3px 0;">
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+        </div>
+      </div>
+
+      <div style="font-size:10px;color:#9ca3af;padding:3px 0;">Gateway / ガードレール</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:3px 0;">
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+        </div>
+      </div>
+
+      <div style="font-size:10px;color:#9ca3af;padding:3px 0;">OpenAI API 互換</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:3px 0;">
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+        </div>
+      </div>
+
+      <div style="font-size:10px;color:#9ca3af;padding:3px 0;">オートスケーリング</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:3px 0;">
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+        </div>
+      </div>
+
+      <div style="font-size:10px;color:#9ca3af;padding:3px 0;">運用容易性</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:3px 0;">
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#38bdf8"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#76b900"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#21262d"></div>
+        </div>
+        <div style="display:flex;gap:2px;justify-content:center;">
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+          <div style="width:8px;height:10px;border-radius:2px;background:#a855f7"></div>
+        </div>
+      </div>
+
+    </div><!-- /grid -->
+  </div>
+
+</div><!-- /slide -->
+
+</body>
+</html>
